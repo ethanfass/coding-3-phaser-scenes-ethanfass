@@ -6,14 +6,22 @@ export default class PreloadScene extends Phaser.Scene {
     private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
     private stars!: Phaser.Physics.Arcade.Group;
     private bombs!: Phaser.Physics.Arcade.Group;
+    private gameOverText!: Phaser.GameObjects.Text;
+    private restartKey!: Phaser.Input.Keyboard.Key;
 
     private score = 0;
     private scoreText!: Phaser.GameObjects.Text;
+    private jumps = 0;
 
     private gameOver = false;
 
     constructor() {
         super("hello-world");
+    }
+
+    init() {
+        this.score = 0;
+        this.gameOver = false;
     }
 
     preload() {
@@ -84,6 +92,10 @@ export default class PreloadScene extends Phaser.Scene {
         // Input
         this.cursors = this.input.keyboard!.createCursorKeys();
 
+        this.restartKey = this.input.keyboard!.addKey(
+            Phaser.Input.Keyboard.KeyCodes.SPACE
+        );
+
         // Stars
         this.stars = this.physics.add.group({
             key: "star",
@@ -134,7 +146,16 @@ export default class PreloadScene extends Phaser.Scene {
         this.physics.pause();
         this.player.setTint(0xff0000);
         this.player.anims.play("turn");
+
         this.gameOver = true;
+
+        this.gameOverText = this.add
+            .text(400, 300, "GAME OVER\nPress SPACE to Restart", {
+                fontSize: "48px",
+                color: "#ff0000",
+                align: "center",
+            })
+            .setOrigin(0.5);
     }
 
     private handleCollectStar(
@@ -175,7 +196,12 @@ export default class PreloadScene extends Phaser.Scene {
     }
 
     update() {
-        if (this.gameOver) return;
+        if (this.gameOver) {
+            if (Phaser.Input.Keyboard.JustDown(this.restartKey)) {
+                this.scene.restart();
+            }
+            return;
+        }
 
         if (this.cursors.left.isDown) {
             this.player.setVelocityX(-160);
@@ -189,11 +215,16 @@ export default class PreloadScene extends Phaser.Scene {
         }
 
         const body = this.player.body as Phaser.Physics.Arcade.Body;
-        if (
-            this.cursors.up.isDown &&
-            (body.blocked.down || body.touching.down)
-        ) {
+
+        // reset jumps when grounded
+        if (body.blocked.down || body.touching.down) {
+            this.jumps = 0;
+        }
+
+        // double jump (press-based)
+        if (Phaser.Input.Keyboard.JustDown(this.cursors.up) && this.jumps < 2) {
             this.player.setVelocityY(-330);
+            this.jumps++;
         }
     }
 }
